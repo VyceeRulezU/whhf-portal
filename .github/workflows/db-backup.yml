@@ -11,6 +11,9 @@ on:
 jobs:
   backup:
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      actions: write
     steps:
       - uses: actions/checkout@v4
 
@@ -51,3 +54,12 @@ jobs:
           R2_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
           R2_BUCKET_NAME: ${{ secrets.R2_BUCKET_NAME }}
         run: node scripts/db-backup.js
+
+      # GitHub auto-disables scheduled workflows after 60 days with no repo
+      # commits (this one was disabled that way in Dec 2026). Re-enabling the
+      # workflow via the API resets that inactivity timer, so it never lapses.
+      - name: Reset GitHub's 60-day inactivity timer
+        if: github.event_name == 'schedule'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh api -X PUT "repos/${{ github.repository }}/actions/workflows/db-backup.yml/enable"
